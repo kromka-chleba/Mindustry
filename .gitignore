@@ -161,6 +161,11 @@ nb-configuration.xml
 .gradle/
 gradle-app.setting
 
+## Ant / Ivy
+
+# Ivy cache downloaded by the Ant build bootstrap (lives in ~/.ivy2, not here)
+# The build output is already covered by /build/ above.
+
 ## OS Specific
 .DS_Store
 Thumbs.db

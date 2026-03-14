@@ -20,42 +20,53 @@ If you are a first-time contributor looking for features to implement or bugs to
 Bleeding-edge builds are generated automatically for every commit. You can see them [here](https://github.com/Anuken/MindustryBuilds/releases).
 
 If you'd rather compile on your own, follow these instructions.
-First, make sure you have [JDK 17](https://adoptium.net/temurin/releases/?os=any&arch=any&version=17) installed. **Other JDK versions will not work.** Open a terminal in the Mindustry directory and run the following commands:
 
-### Windows
+**Requirements:**
+- [JDK 17](https://adoptium.net/temurin/releases/?os=any&arch=any&version=17) — **other JDK versions will not work**
+- [Apache Ant 1.10.6+](https://ant.apache.org/bindownload.cgi) — used as the build system; Ivy is bootstrapped automatically on the first run
 
-_Running:_ `gradlew desktop:run`  
-_Building:_ `gradlew desktop:dist`  
-_Sprite Packing:_ `gradlew tools:pack`
+Open a terminal in the Mindustry directory and run the following commands:
 
-### Linux/Mac OS
+### Desktop
 
-_Running:_ `./gradlew desktop:run`  
-_Building:_ `./gradlew desktop:dist`  
-_Sprite Packing:_ `./gradlew tools:pack`
+| Task | Command |
+|------|---------|
+| Run | `ant desktop-run` |
+| Build JAR | `ant desktop-dist` |
+| Sprite Packing | `ant pack` |
+
+The output JAR is written to `build/dist/Mindustry.jar`.
 
 ### Server
 
-Server builds are bundled with each released build (in Releases). If you'd rather compile on your own, replace 'desktop' with 'server', e.g. `gradlew server:dist`.
+| Task | Command |
+|------|---------|
+| Run | `ant server-run` |
+| Build JAR | `ant server-dist` |
+
+The output JAR is written to `build/dist/server-release.jar`.
+
+### Unit Tests
+
+```
+ant test
+```
 
 ### Android
 
-1. Install the Android SDK [here.](https://developer.android.com/studio#command-tools) Make sure you're downloading the "Command line tools only", as Android Studio is not required.
-2. In the unzipped Android SDK folder, find the cmdline-tools directory. Then create a folder inside of it called `latest` and put all of its contents into the newly created folder.
-3. In the same directory run the command `sdkmanager --licenses` (or `./sdkmanager --licenses` if on linux/mac)
-4. Set the `ANDROID_HOME` environment variable to point to your unzipped Android SDK directory.
-5. Enable developer mode on your device/emulator. If you are on testing on a phone you can follow [these instructions](https://developer.android.com/studio/command-line/adb#Enabling), otherwise you need to google how to enable your emulator's developer mode specifically.
-6. Run `gradlew android:assembleDebug` (or `./gradlew` if on linux/mac). This will create an unsigned APK in `android/build/outputs/apk`.
+Android builds are not yet supported by the Ant build system. Use the Gradle files
+in the `android/` subdirectory with Android Studio or a standalone Android SDK if you
+need an Android build.
 
-To debug the application on a connected device/emulator, run `gradlew android:installDebug android:run`.
+### Other Useful Targets
 
-### Troubleshooting
+| Target | Description |
+|--------|-------------|
+| `ant compile-core` | Compile only the core module |
+| `ant update-scripts` | Regenerate built-in scripts and `ClassMap.java` |
+| `ant clean` | Delete all build output |
 
-#### Permission Denied
-
-If the terminal returns `Permission denied` or `Command not found` on Mac/Linux, run `chmod +x ./gradlew` before running `./gradlew`. *This is a one-time procedure.*
-
-#### Where is the `mindustry.gen` package?
+### Where is the `mindustry.gen` package?
 
 As the name implies, `mindustry.gen` is generated *at build time* based on other code. You will not find source code for this package in the repository, and it should not be edited by hand.
 
@@ -67,8 +78,8 @@ The following is a non-exhaustive list of the "source" of generated code in `min
 
 ---
 
-Gradle may take up to several minutes to download files. Be patient. <br>
-After building, the output .JAR file should be in `/desktop/build/libs/Mindustry.jar` for desktop builds, and in `/server/build/libs/server-release.jar` for server builds.
+Ant (via Apache Ivy) may take a few minutes to download dependencies on the first run. Be patient. <br>
+After building, the output `.jar` file is in `build/dist/Mindustry.jar` for desktop and `build/dist/server-release.jar` for server.
 
 ## Feature Requests
 

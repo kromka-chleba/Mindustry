@@ -1,0 +1,128 @@
+<ivy-module version="2.0">
+    <info organisation="com.github.Anuken" module="mindustry" revision="release"/>
+
+    <!--
+        Configurations:
+          annotations-compile  - classpath for compiling the annotations module
+          core-compile         - classpath for compiling the core module
+          core-processor       - annotation processors used when compiling core (and other modules)
+          desktop-compile      - classpath for compiling the desktop module (includes all core deps)
+          server-compile       - classpath for compiling the server module (includes all core deps)
+          tools-compile        - classpath for compiling the tools module (includes all core deps)
+          tests-compile        - classpath for compiling the tests module (includes all core deps)
+          tests-runtime        - additional jars needed at test-execution time
+    -->
+    <configurations>
+        <conf name="annotations-compile" visibility="public"/>
+        <conf name="core-compile"        visibility="public"/>
+        <conf name="core-processor"      visibility="public"/>
+        <conf name="desktop-compile"     visibility="public"/>
+        <conf name="server-compile"      visibility="public"/>
+        <conf name="tools-compile"       visibility="public"/>
+        <conf name="tests-compile"       visibility="public"/>
+        <conf name="tests-runtime"       visibility="public"/>
+    </configurations>
+
+    <dependencies>
+        <!-- ===== Annotation processors (jabel – transpiler, used when compiling everything) ===== -->
+        <dependency org="com.github.Anuken" name="jabel" rev="0.9.0"
+                    conf="core-processor->default"/>
+
+        <!-- ===== Annotations module ===== -->
+        <dependency org="com.squareup" name="javapoet" rev="1.12.1"
+                    conf="annotations-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="arc-core" rev="3308db9c34"
+                    conf="annotations-compile->default;
+                          core-compile->default;
+                          desktop-compile->default;
+                          server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default"/>
+
+        <!-- ===== Core module ===== -->
+        <dependency org="com.github.Anuken.Arc" name="flabel" rev="3308db9c34"
+                    conf="core-compile->default;
+                          desktop-compile->default;
+                          server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="freetype" rev="3308db9c34"
+                    conf="core-compile->default;
+                          desktop-compile->default;
+                          server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="g3d" rev="3308db9c34"
+                    conf="core-compile->default;
+                          desktop-compile->default;
+                          server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="fx" rev="3308db9c34"
+                    conf="core-compile->default;
+                          desktop-compile->default;
+                          server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="arcnet" rev="3308db9c34"
+                    conf="core-compile->default;
+                          desktop-compile->default;
+                          server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default"/>
+        <dependency org="com.github.Anuken" name="rhino" rev="54b75cbd1207ef1fd5cff517cbd188e763c85baa"
+                    conf="core-compile->default;
+                          desktop-compile->default;
+                          server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default"/>
+        <dependency org="at.yawk.lz4" name="lz4-java" rev="1.10.2"
+                    conf="core-compile->default;
+                          desktop-compile->default;
+                          server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default"/>
+
+        <!-- ===== Desktop module ===== -->
+        <dependency org="com.github.Anuken.Arc" name="profiling" rev="3308db9c34"
+                    conf="desktop-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="discord" rev="3308db9c34"
+                    conf="desktop-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="natives-filedialogs" rev="3308db9c34"
+                    conf="desktop-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="filedialogs" rev="3308db9c34"
+                    conf="desktop-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="natives-desktop" rev="3308db9c34"
+                    conf="desktop-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="natives-freetype-desktop" rev="3308db9c34"
+                    conf="desktop-compile->default"/>
+        <dependency org="com.github.Anuken" name="steamworks4j"
+                    rev="0b86023401880bb5e586bc404bedbaae9b1f1c94"
+                    conf="desktop-compile->default"/>
+        <dependency org="com.github.Anuken.Arc" name="backend-sdl" rev="3308db9c34"
+                    conf="desktop-compile->default"/>
+
+        <!-- ===== Server module ===== -->
+        <dependency org="com.github.Anuken.Arc" name="backend-headless" rev="3308db9c34"
+                    conf="server-compile->default;
+                          tools-compile->default;
+                          tests-compile->default;
+                          tests-runtime->default"/>
+
+        <!-- ===== Tools module ===== -->
+        <dependency org="com.google.guava" name="guava" rev="33.3.1-jre"
+                    conf="tools-compile->default"/>
+
+        <!-- ===== Tests module ===== -->
+        <dependency org="org.junit.jupiter" name="junit-jupiter-api" rev="5.7.1"
+                    conf="tests-compile->default;tests-runtime->default"/>
+        <dependency org="org.junit.jupiter" name="junit-jupiter-params" rev="5.7.1"
+                    conf="tests-compile->default;tests-runtime->default"/>
+        <dependency org="org.json" name="json" rev="20230618"
+                    conf="tests-compile->default;tests-runtime->default"/>
+        <dependency org="org.junit.jupiter" name="junit-jupiter-engine" rev="5.7.1"
+                    conf="tests-runtime->default"/>
+        <dependency org="org.junit.platform" name="junit-platform-launcher" rev="1.7.1"
+                    conf="tests-runtime->default"/>
+    </dependencies>
+</ivy-module>

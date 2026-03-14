@@ -1,0 +1,571 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="Mindustry" default="desktop-dist" basedir="."
+         xmlns:ivy="antlib:org.apache.ivy.ant">
+
+    <!-- ================================================================
+         P R O P E R T I E S
+         ================================================================ -->
+
+    <!-- Game version metadata (can be overridden on the command line) -->
+    <property name="version.number"   value="8"/>
+    <property name="version.modifier" value="beta"/>
+    <property name="version.type"     value="official"/>
+    <property name="app.name"         value="Mindustry"/>
+
+    <!-- Launcher main classes -->
+    <property name="main.class.desktop" value="mindustry.desktop.DesktopLauncher"/>
+    <property name="main.class.server"  value="mindustry.server.ServerLauncher"/>
+
+    <!-- Arc / Rhino / Jabel revisions (kept here to match ivy.xml) -->
+    <property name="arc.hash"    value="3308db9c34"/>
+    <property name="rhino.hash"  value="54b75cbd1207ef1fd5cff517cbd188e763c85baa"/>
+    <property name="jabel.rev"   value="0.9.0"/>
+
+    <!-- Ivy bootstrap version -->
+    <property name="ivy.install.version" value="2.5.2"/>
+    <property name="ivy.jar.file"
+              value="${user.home}/.ivy2/cache/ant/ivy-${ivy.install.version}.jar"/>
+
+    <!-- Root output directory (already gitignored) -->
+    <property name="build.dir" value="build"/>
+
+    <!-- Per-module class output directories -->
+    <property name="annotations.classes" value="${build.dir}/annotations/classes"/>
+    <property name="core.classes"        value="${build.dir}/core/classes"/>
+    <property name="core.generated"      value="${build.dir}/core/generated"/>
+    <property name="desktop.classes"     value="${build.dir}/desktop/classes"/>
+    <property name="server.classes"      value="${build.dir}/server/classes"/>
+    <property name="tools.classes"       value="${build.dir}/tools/classes"/>
+    <property name="tests.classes"       value="${build.dir}/tests/classes"/>
+
+    <!-- Library jar cache directories (one subdir per Ivy configuration) -->
+    <property name="lib.dir" value="${build.dir}/lib"/>
+
+    <!-- Intermediate module JARs -->
+    <property name="annotations.jar" value="${build.dir}/annotations/annotations.jar"/>
+    <property name="core.jar"        value="${build.dir}/core/core.jar"/>
+
+    <!-- Distribution output directory -->
+    <property name="dist.dir" value="${build.dir}/dist"/>
+
+    <!-- Source directories -->
+    <property name="annotations.src"       value="annotations/src/main/java"/>
+    <property name="annotations.resources" value="annotations/src/main/resources"/>
+    <property name="core.src"     value="core/src"/>
+    <property name="desktop.src"  value="desktop/src"/>
+    <property name="server.src"   value="server/src"/>
+    <property name="tools.src"    value="tools/src"/>
+    <property name="tests.src"    value="tests/src/test/java"/>
+
+    <!-- JVM open-module arguments required by the annotation processors.
+         Each item is prefixed with -J so that forked javac passes them to its own JVM. -->
+    <property name="ap.jvm.opens"
+              value="-J--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
+                     -J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
+                     -J--add-opens=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED
+                     -J--add-opens=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED
+                     -J--add-opens=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED
+                     -J--add-opens=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED
+                     -J--add-opens=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED
+                     -J--add-opens=java.base/sun.reflect.annotation=ALL-UNNAMED"/>
+
+    <!-- ================================================================
+         I V Y   B O O T S T R A P
+         ================================================================ -->
+
+    <target name="-check-ivy">
+        <available property="ivy.available" file="${ivy.jar.file}"/>
+    </target>
+
+    <target name="-download-ivy" depends="-check-ivy" unless="ivy.available">
+        <mkdir dir="${user.home}/.ivy2/cache/ant"/>
+        <get src="https://repo1.maven.org/maven2/org/apache/ivy/ivy/${ivy.install.version}/ivy-${ivy.install.version}.jar"
+             dest="${ivy.jar.file}"
+             skipexisting="true"
+             verbose="true"/>
+    </target>
+
+    <target name="-init-ivy" depends="-download-ivy">
+        <taskdef resource="org/apache/ivy/ant/antlib.xml"
+                 uri="antlib:org.apache.ivy.ant"
+                 classpath="${ivy.jar.file}"/>
+        <ivy:configure file="ivysettings.xml"/>
+    </target>
+
+    <!-- ================================================================
+         I N I T   —   create output directories
+         ================================================================ -->
+
+    <target name="init">
+        <mkdir dir="${annotations.classes}"/>
+        <mkdir dir="${build.dir}/annotations"/>
+        <mkdir dir="${core.classes}"/>
+        <mkdir dir="${core.generated}"/>
+        <mkdir dir="${build.dir}/core"/>
+        <mkdir dir="${desktop.classes}"/>
+        <mkdir dir="${server.classes}"/>
+        <mkdir dir="${tools.classes}"/>
+        <mkdir dir="${tests.classes}"/>
+        <mkdir dir="${lib.dir}"/>
+        <mkdir dir="${dist.dir}"/>
+        <mkdir dir="annotations/src/main/resources/META-INF/services"/>
+    </target>
+
+    <!-- ================================================================
+         R E S O L V E   D E P E N D E N C I E S
+         ================================================================ -->
+
+    <!--
+        Resolve all configurations in one shot and retrieve JARs into
+        ${lib.dir}/<conf-name>/*.jar so that each module can use a simple
+        <fileset dir="${lib.dir}/core-compile"> etc.
+    -->
+    <target name="resolve" depends="-init-ivy, init">
+        <ivy:resolve file="ivy.xml"
+                     conf="annotations-compile,core-compile,core-processor,
+                           desktop-compile,server-compile,tools-compile,
+                           tests-compile,tests-runtime"
+                     log="download-only"/>
+        <ivy:retrieve file="ivy.xml"
+                      pattern="${lib.dir}/[conf]/[artifact]-[revision](-[classifier]).[ext]"
+                      conf="annotations-compile,core-compile,core-processor,
+                            desktop-compile,server-compile,tools-compile,
+                            tests-compile,tests-runtime"
+                      sync="true"/>
+
+        <!-- Build Ivy-managed classpaths as path references -->
+        <path id="annotations.compile.path">
+            <fileset dir="${lib.dir}/annotations-compile" includes="*.jar" erroronmissingdir="false"/>
+        </path>
+        <path id="core.compile.path">
+            <fileset dir="${lib.dir}/core-compile" includes="*.jar" erroronmissingdir="false"/>
+        </path>
+        <path id="core.processor.path">
+            <fileset dir="${lib.dir}/core-processor" includes="*.jar" erroronmissingdir="false"/>
+        </path>
+        <path id="desktop.compile.path">
+            <fileset dir="${lib.dir}/desktop-compile" includes="*.jar" erroronmissingdir="false"/>
+        </path>
+        <path id="server.compile.path">
+            <fileset dir="${lib.dir}/server-compile" includes="*.jar" erroronmissingdir="false"/>
+        </path>
+        <path id="tools.compile.path">
+            <fileset dir="${lib.dir}/tools-compile" includes="*.jar" erroronmissingdir="false"/>
+        </path>
+        <path id="tests.compile.path">
+            <fileset dir="${lib.dir}/tests-compile" includes="*.jar" erroronmissingdir="false"/>
+        </path>
+        <path id="tests.runtime.path">
+            <fileset dir="${lib.dir}/tests-runtime" includes="*.jar" erroronmissingdir="false"/>
+        </path>
+    </target>
+
+    <!-- ================================================================
+         P R E - G E N E R A T I O N
+         Assets and service-descriptor files that must exist before javac.
+         ================================================================ -->
+
+    <target name="pre-gen" depends="init">
+
+        <!-- 1. Generate core/assets/locales from bundle file names -->
+        <pathconvert property="bundle.locales" pathsep="${line.separator}">
+            <sort>
+                <fileset dir="core/assets/bundles" includes="bundle_*.properties"/>
+            </sort>
+            <chainedmapper>
+                <flattenmapper/>
+                <regexpmapper from="bundle_(.+)\.properties" to="\1"/>
+            </chainedmapper>
+        </pathconvert>
+        <echo file="core/assets/locales">en${line.separator}${bundle.locales}${line.separator}</echo>
+
+        <!-- 2. Generate core/assets/basepartnames from .msch files -->
+        <pathconvert property="basepartnames" pathsep="${line.separator}">
+            <sort>
+                <fileset dir="core/assets/baseparts" includes="*.msch"/>
+            </sort>
+            <flattenmapper/>
+        </pathconvert>
+        <echo file="core/assets/basepartnames">${basepartnames}</echo>
+
+        <!-- 3. Write the annotation processor service descriptor (static list) -->
+        <echo file="annotations/src/main/resources/META-INF/services/javax.annotation.processing.Processor"
+>mindustry.annotations.entity.EntityProcess
+mindustry.annotations.misc.LogicStatementProcessor
+mindustry.annotations.misc.LoadRegionProcessor
+mindustry.annotations.impl.StructProcess
+mindustry.annotations.impl.AssetsProcess
+mindustry.annotations.remote.RemoteProcess</echo>
+
+        <!-- 4. Write core/assets/version.properties -->
+        <propertyfile file="core/assets/version.properties"
+                      comment="Autogenerated by Ant build. Do not edit.">
+            <entry key="type"     value="${version.type}"/>
+            <entry key="number"   value="${version.number}"/>
+            <entry key="modifier" value="${version.modifier}"/>
+            <entry key="build"    value="custom build"/>
+            <entry key="buildDate" type="date" value="now" pattern="MMMM d, yyyy HH:mm a"/>
+            <entry key="commitHash" value="unknown"/>
+        </propertyfile>
+
+        <!-- Allow callers to override the build number -->
+        <antcall target="-apply-build-version"/>
+    </target>
+
+    <target name="-apply-build-version" if="buildversion">
+        <propertyfile file="core/assets/version.properties">
+            <entry key="build" value="${buildversion}"/>
+        </propertyfile>
+    </target>
+
+    <!-- ================================================================
+         C O M P I L E   A N N O T A T I O N S
+         ================================================================ -->
+
+    <target name="compile-annotations" depends="resolve, pre-gen">
+        <javac srcdir="${annotations.src}"
+               destdir="${annotations.classes}"
+               source="8" target="8"
+               encoding="UTF-8"
+               includeantruntime="false">
+            <classpath refid="annotations.compile.path"/>
+        </javac>
+        <!-- Copy META-INF/services and other resources -->
+        <copy todir="${annotations.classes}">
+            <fileset dir="${annotations.resources}"/>
+        </copy>
+        <!-- Package into a single JAR so it can be used as a -processorpath entry -->
+        <jar destfile="${annotations.jar}" basedir="${annotations.classes}"/>
+    </target>
+
+    <!-- ================================================================
+         C O M P I L E   C O R E
+         Requires annotation processing; generated sources are compiled
+         during the same javac invocation via AP round-trips.
+         ================================================================ -->
+
+    <target name="compile-core" depends="compile-annotations">
+        <!-- Full processor path: our annotations module + jabel transpiler -->
+        <path id="core.full.processor.path">
+            <pathelement location="${annotations.jar}"/>
+            <path refid="core.processor.path"/>
+        </path>
+
+        <javac srcdir="${core.src}"
+               destdir="${core.classes}"
+               encoding="UTF-8"
+               fork="true"
+               includeantruntime="false"
+               createMissingPackageInfoClass="false">
+            <compilerarg value="--release"/>
+            <compilerarg value="8"/>
+            <compilerarg value="-Xlint:deprecation"/>
+            <!-- Point javac at our annotation processors -->
+            <compilerarg value="-processorpath"/>
+            <compilerarg pathref="core.full.processor.path"/>
+            <!-- Generated sources go here; javac picks them up in subsequent rounds -->
+            <compilerarg value="-s"/>
+            <compilerarg value="${core.generated}"/>
+            <!-- Open jdk.compiler internals so annotation processors can access them -->
+            <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED"/>
+            <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED"/>
+            <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED"/>
+            <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED"/>
+            <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED"/>
+            <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED"/>
+            <compilerarg value="-J--add-opens=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED"/>
+            <compilerarg value="-J--add-opens=java.base/sun.reflect.annotation=ALL-UNNAMED"/>
+            <classpath>
+                <path refid="core.compile.path"/>
+                <pathelement location="${annotations.jar}"/>
+            </classpath>
+        </javac>
+
+        <!-- Create a thin JAR that downstream modules link against.
+             The comp/** stubs are implementation details; exclude them. -->
+        <jar destfile="${core.jar}">
+            <fileset dir="${core.classes}" excludes="mindustry/entities/comp/**"/>
+        </jar>
+    </target>
+
+    <!-- ================================================================
+         C O M P I L E   D E S K T O P
+         ================================================================ -->
+
+    <target name="compile-desktop" depends="compile-core">
+        <javac srcdir="${desktop.src}"
+               destdir="${desktop.classes}"
+               encoding="UTF-8"
+               fork="true"
+               includeantruntime="false">
+            <compilerarg value="--release"/>
+            <compilerarg value="8"/>
+            <classpath>
+                <pathelement location="${core.jar}"/>
+                <path refid="desktop.compile.path"/>
+            </classpath>
+        </javac>
+    </target>
+
+    <!-- ================================================================
+         C O M P I L E   S E R V E R
+         ================================================================ -->
+
+    <target name="compile-server" depends="compile-core">
+        <javac srcdir="${server.src}"
+               destdir="${server.classes}"
+               encoding="UTF-8"
+               fork="true"
+               includeantruntime="false">
+            <compilerarg value="--release"/>
+            <compilerarg value="8"/>
+            <classpath>
+                <pathelement location="${core.jar}"/>
+                <path refid="server.compile.path"/>
+            </classpath>
+        </javac>
+    </target>
+
+    <!-- ================================================================
+         C O M P I L E   T O O L S
+         ================================================================ -->
+
+    <target name="compile-tools" depends="compile-core">
+        <javac srcdir="${tools.src}"
+               destdir="${tools.classes}"
+               encoding="UTF-8"
+               fork="true"
+               includeantruntime="false">
+            <compilerarg value="--release"/>
+            <compilerarg value="8"/>
+            <classpath>
+                <pathelement location="${core.jar}"/>
+                <path refid="tools.compile.path"/>
+            </classpath>
+        </javac>
+    </target>
+
+    <!-- ================================================================
+         C O M P I L E   T E S T S
+         ================================================================ -->
+
+    <target name="compile-tests" depends="compile-core">
+        <javac srcdir="${tests.src}"
+               destdir="${tests.classes}"
+               encoding="UTF-8"
+               fork="true"
+               includeantruntime="false">
+            <compilerarg value="--release"/>
+            <compilerarg value="17"/>
+            <classpath>
+                <pathelement location="${core.jar}"/>
+                <path refid="tests.compile.path"/>
+            </classpath>
+        </javac>
+    </target>
+
+    <!-- ================================================================
+         T E S T
+         Run JUnit 5 tests via Ant's built-in junitlauncher task.
+         Requires Ant 1.10.6+; ubuntu-latest ships with 1.10.12+.
+         ================================================================ -->
+
+    <target name="test" depends="compile-tests"
+            description="Run unit tests">
+        <mkdir dir="${build.dir}/test-reports"/>
+
+        <junitlauncher haltonfailure="true" printSummary="true">
+            <classpath>
+                <pathelement location="${tests.classes}"/>
+                <pathelement location="${core.jar}"/>
+                <!-- tests-compile provides JUnit API + params + json + backend-headless -->
+                <path refid="tests.compile.path"/>
+                <!-- tests-runtime adds engine + launcher -->
+                <path refid="tests.runtime.path"/>
+            </classpath>
+            <testclasses outputdir="${build.dir}/test-reports">
+                <fileset dir="${tests.classes}" includes="**/*.class"
+                         excludes="**/Abstract*.class"/>
+                <listener type="legacy-xml" sendSysOut="true" sendSysErr="true"/>
+                <!-- Fork the test JVM; working dir matches the Gradle setup -->
+                <fork dir="${basedir}/core/assets" includeantruntime="false">
+                    <jvmarg value="-ea"/>
+                    <jvmarg value="-XX:+ShowCodeDetailsInExceptionMessages"/>
+                </fork>
+            </testclasses>
+        </junitlauncher>
+    </target>
+
+    <!-- ================================================================
+         D E S K T O P   D I S T R I B U T I O N
+         Fat JAR: desktop + core classes + all runtime deps + assets.
+         ================================================================ -->
+
+    <target name="desktop-dist" depends="compile-desktop"
+            description="Build the desktop distribution JAR">
+        <jar destfile="${dist.dir}/${app.name}.jar" duplicate="preserve">
+            <manifest>
+                <attribute name="Main-Class"           value="${main.class.desktop}"/>
+                <attribute name="Enable-Native-Access" value="ALL-UNNAMED"/>
+                <attribute name="Multi-Release"        value="true"/>
+            </manifest>
+
+            <!-- Desktop module classes -->
+            <fileset dir="${desktop.classes}"/>
+
+            <!-- Core module classes (comp stubs excluded) -->
+            <fileset dir="${core.classes}" excludes="mindustry/entities/comp/**"/>
+
+            <!-- All runtime dependency JARs (extracted into the fat JAR) -->
+            <zipgroupfileset dir="${lib.dir}/desktop-compile" includes="*.jar"
+                             erroronmissingdir="false"/>
+            <zipgroupfileset dir="${lib.dir}/core-compile"    includes="*.jar"
+                             erroronmissingdir="false"/>
+
+            <!-- Game assets -->
+            <fileset dir="core/assets">
+                <exclude name="config/**"/>
+                <exclude name="cache/**"/>
+                <exclude name="**hs_err**.log"/>
+                <!-- Steam shared libraries are excluded unless building a Steam release -->
+                <exclude name="**steam**.so"/>
+                <exclude name="**steam**.dll"/>
+                <exclude name="**steam**.dylib"/>
+            </fileset>
+        </jar>
+        <echo>Desktop distribution written to: ${dist.dir}/${app.name}.jar</echo>
+    </target>
+
+    <!-- ================================================================
+         S E R V E R   D I S T R I B U T I O N
+         Fat JAR: server + core classes + headless backend + minimal assets.
+         ================================================================ -->
+
+    <target name="server-dist" depends="compile-server"
+            description="Build the server distribution JAR">
+        <jar destfile="${dist.dir}/server-release.jar" duplicate="preserve">
+            <manifest>
+                <attribute name="Main-Class" value="${main.class.server}"/>
+            </manifest>
+
+            <!-- Server module classes -->
+            <fileset dir="${server.classes}"/>
+
+            <!-- Core module classes (comp stubs excluded) -->
+            <fileset dir="${core.classes}" excludes="mindustry/entities/comp/**"/>
+
+            <!-- Runtime dependency JARs -->
+            <zipgroupfileset dir="${lib.dir}/server-compile" includes="*.jar"
+                             erroronmissingdir="false"/>
+            <zipgroupfileset dir="${lib.dir}/core-compile"   includes="*.jar"
+                             erroronmissingdir="false"/>
+
+            <!-- Minimal asset set for the dedicated server -->
+            <fileset dir="core/assets">
+                <exclude name="sprites/**"/>
+                <exclude name="music/**"/>
+                <exclude name="sounds/**"/>
+                <exclude name="fonts/**"/>
+                <exclude name="bundles/**"/>
+                <exclude name="cubemaps/**"/>
+                <exclude name="config/**"/>
+                <exclude name="cache/**"/>
+                <exclude name="cursors/**"/>
+                <exclude name="shaders/**"/>
+                <exclude name="icons/icon.icns"/>
+                <exclude name="icons/icon.ico"/>
+                <exclude name="icons/icon_64.png"/>
+                <exclude name="**hs_err**.log"/>
+            </fileset>
+        </jar>
+        <echo>Server distribution written to: ${dist.dir}/server-release.jar</echo>
+    </target>
+
+    <!-- ================================================================
+         P A C K   S P R I T E S
+         Cleans sprites_out, copies raw sprites, then runs ImagePacker.
+         ================================================================ -->
+
+    <target name="pack" depends="compile-tools"
+            description="Pack raw sprites into texture atlases">
+        <delete dir="core/assets-raw/sprites_out"/>
+        <mkdir  dir="core/assets-raw/sprites_out/generated"/>
+
+        <copy todir="core/assets-raw/sprites_out">
+            <fileset dir="core/assets-raw/sprites"/>
+        </copy>
+
+        <java classname="mindustry.tools.ImagePacker"
+              fork="true"
+              failonerror="true"
+              dir="${basedir}/core/assets-raw/sprites_out/generated">
+            <classpath>
+                <pathelement path="${tools.classes}"/>
+                <pathelement location="${core.jar}"/>
+                <path refid="tools.compile.path"/>
+            </classpath>
+        </java>
+    </target>
+
+    <!-- ================================================================
+         U P D A T E   S C R I P T S
+         Regenerates core/assets/scripts and core/src/mindustry/mod/ClassMap.java.
+         ================================================================ -->
+
+    <target name="update-scripts" depends="compile-tools"
+            description="Regenerate built-in scripts and ClassMap">
+        <java classname="mindustry.tools.ScriptMainGenerator"
+              fork="true"
+              failonerror="true"
+              dir="${basedir}">
+            <classpath>
+                <pathelement path="${tools.classes}"/>
+                <pathelement location="${core.jar}"/>
+                <path refid="tools.compile.path"/>
+            </classpath>
+        </java>
+    </target>
+
+    <!-- ================================================================
+         R U N   T A R G E T S   ( local development )
+         ================================================================ -->
+
+    <target name="desktop-run" depends="compile-desktop"
+            description="Launch the desktop client">
+        <java classname="${main.class.desktop}"
+              fork="true"
+              failonerror="false"
+              dir="${basedir}/core/assets">
+            <jvmarg value="-XX:+ShowCodeDetailsInExceptionMessages"/>
+            <classpath>
+                <pathelement path="${desktop.classes}"/>
+                <pathelement location="${core.jar}"/>
+                <path refid="desktop.compile.path"/>
+            </classpath>
+        </java>
+    </target>
+
+    <target name="server-run" depends="compile-server"
+            description="Launch the dedicated server">
+        <java classname="${main.class.server}"
+              fork="true"
+              failonerror="false"
+              dir="${basedir}/core/assets">
+            <classpath>
+                <pathelement path="${server.classes}"/>
+                <pathelement location="${core.jar}"/>
+                <path refid="server.compile.path"/>
+            </classpath>
+        </java>
+    </target>
+
+    <!-- ================================================================
+         C L E A N
+         ================================================================ -->
+
+    <target name="clean" description="Delete all build output">
+        <delete dir="${build.dir}"/>
+        <delete dir="core/assets/cache"/>
+    </target>
+
+</project>
